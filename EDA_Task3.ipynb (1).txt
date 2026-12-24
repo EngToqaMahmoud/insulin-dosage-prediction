@@ -1,0 +1,1360 @@
+{
+  "cells": [
+    {
+      "cell_type": "markdown",
+      "metadata": {
+        "id": "hkHSH-peAykm"
+      },
+      "source": [
+        "# Welcome to Colab!"
+      ],
+      "id": "hkHSH-peAykm"
+    },
+    {
+      "cell_type": "code",
+      "execution_count": null,
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/",
+          "height": 98,
+          "referenced_widgets": [
+            "cf48e919fed14cb68b77e7cc179e15dc",
+            "e744f8b5aaa840af8a8c00aea2bf3fa3",
+            "5f9c7e5b3598430da3118b06a3b3ddee",
+            "b1258a85668a47af977a02323e73dd5b",
+            "b89d94fd5c3c4751bf66c7cfab8ff973",
+            "03aa7e68a0dd4bccbe919b62ca76ec51",
+            "45fa54ee5eb14e3f871f85f3fabb3913",
+            "ee4de4255ae34e7a909a8cf8a82c1d97",
+            "1875f9df79bd422aaf05b678baaac370",
+            "f366ad23a54942018fbdd0ec553d05cc",
+            "879815930f5e4e6faed6cfe1144e074f",
+            "122ea172869c416ab8b41baf525b684c",
+            "78240b940c8944048391c23f69988afa",
+            "c390b97d38fb4285b5cd3a8b54d8245a",
+            "be1b429ee346446495cb2758496195ec",
+            "e30e3b9efaff4273a0459e5dafb46909",
+            "5846ce5f6e264d8395bff6e5e0117055",
+            "12146c16cf0e4623a046f7f231233922",
+            "c51e1dad7e5a44e38bd4c16add0b1f9e",
+            "ab567a9706df46a7aaff80d3de328988",
+            "58eaee0af6894ad0a26f293672640a93",
+            "89dc38e583c1481fb015c2fc90c85cef"
+          ]
+        },
+        "id": "mT2IvV_eAykp",
+        "outputId": "fc109cf4-a91c-49b4-cf73-4ccfd5bb3649"
+      },
+      "outputs": [
+        {
+          "output_type": "display_data",
+          "data": {
+            "text/plain": [
+              "metabonett_150_sample.parquet: reconstructing file:   0%|          |  0.00B /  111MB            "
+            ],
+            "application/vnd.jupyter.widget-view+json": {
+              "version_major": 2,
+              "version_minor": 0,
+              "model_id": "cf48e919fed14cb68b77e7cc179e15dc"
+            }
+          },
+          "metadata": {}
+        },
+        {
+          "output_type": "display_data",
+          "data": {
+            "text/plain": [
+              "metabonett_150_sample.parquet: downloading bytes:           |  0.00B            "
+            ],
+            "application/vnd.jupyter.widget-view+json": {
+              "version_major": 2,
+              "version_minor": 0,
+              "model_id": "122ea172869c416ab8b41baf525b684c"
+            }
+          },
+          "metadata": {}
+        },
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "(12455350, 9)\n"
+          ]
+        }
+      ],
+      "source": [
+        "from google.colab import userdata\n",
+        "import pandas as pd\n",
+        "from huggingface_hub import hf_hub_download\n",
+        "\n",
+        "token = userdata.get(\"HF_READ_TOKEN\").strip()\n",
+        "\n",
+        "path = hf_hub_download(\n",
+        "    repo_id=\"Toqaaaa/insulin-dosage-150\",\n",
+        "    filename=\"metabonett_150_sample.parquet\",\n",
+        "    repo_type=\"dataset\",\n",
+        "    token=token\n",
+        ")\n",
+        "\n",
+        "df = pd.read_parquet(path)\n",
+        "print(df.shape)\n",
+        "\n",
+        "del df"
+      ],
+      "id": "mT2IvV_eAykp"
+    },
+    {
+      "cell_type": "code",
+      "execution_count": null,
+      "metadata": {
+        "id": "fYKHUOpmAykq"
+      },
+      "outputs": [],
+      "source": [
+        "!pip install -q pandas numpy pyarrow scikit-learn joblib"
+      ],
+      "id": "fYKHUOpmAykq"
+    },
+    {
+      "cell_type": "code",
+      "execution_count": null,
+      "metadata": {
+        "id": "LlHN7H1UAykq"
+      },
+      "outputs": [],
+      "source": [
+        "import pandas as pd\n",
+        "import numpy as np\n",
+        "import os\n",
+        "import gc\n",
+        "import joblib\n",
+        "\n",
+        "from google.colab import drive\n",
+        "from sklearn.preprocessing import StandardScaler"
+      ],
+      "id": "LlHN7H1UAykq"
+    },
+    {
+      "cell_type": "markdown",
+      "metadata": {
+        "id": "AayGlK8DAykr"
+      },
+      "source": [
+        "## Load the train and test files\n",
+        "\n",
+        "These files were created in Task 2. I keep the same patient-based split and do not split the data again."
+      ],
+      "id": "AayGlK8DAykr"
+    },
+    {
+      "cell_type": "code",
+      "execution_count": null,
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "id": "ZgDEmjMDAykr",
+        "outputId": "ae37017f-af65-49e8-9639-2405e047c3f7"
+      },
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "Mounted at /content/drive\n",
+            "Train: (9553788, 9)\n",
+            "Test: (2901562, 9)\n"
+          ]
+        }
+      ],
+      "source": [
+        "drive.mount('/content/drive')\n",
+        "\n",
+        "INPUT_DIR = '/content/drive/MyDrive/Insulin_Dosage_Project/Task_2'\n",
+        "OUTPUT_DIR = '/content/drive/MyDrive/Insulin_Dosage_Project/Task_3'\n",
+        "os.makedirs(OUTPUT_DIR, exist_ok=True)\n",
+        "\n",
+        "train_path = os.path.join(INPUT_DIR, 'train_150_group.parquet')\n",
+        "test_path = os.path.join(INPUT_DIR, 'test_150_group.parquet')\n",
+        "\n",
+        "train_df = pd.read_parquet(train_path)\n",
+        "test_df = pd.read_parquet(test_path)\n",
+        "\n",
+        "print(\"Train:\", train_df.shape)\n",
+        "print(\"Test:\", test_df.shape)"
+      ],
+      "id": "ZgDEmjMDAykr"
+    },
+    {
+      "cell_type": "markdown",
+      "metadata": {
+        "id": "SxRacBDAAykr"
+      },
+      "source": [
+        "## Check the data\n",
+        "\n",
+        "I check that the required columns exist and that the same patient is not found in both sets."
+      ],
+      "id": "SxRacBDAAykr"
+    },
+    {
+      "cell_type": "code",
+      "execution_count": null,
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "id": "X3jsyQyNAyks",
+        "outputId": "163f48c9-f67e-4fb3-b806-67e21ca0d831"
+      },
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "Patients in train: 120\n",
+            "Patients in test: 30\n",
+            "Patients in both: 0\n"
+          ]
+        }
+      ],
+      "source": [
+        "required_columns = ['id', 'date', 'CGM', 'basal', 'bolus',\n",
+        "                    'carbs', 'heartrate', 'steps']\n",
+        "\n",
+        "for col in required_columns:\n",
+        "    if col not in train_df.columns or col not in test_df.columns:\n",
+        "        raise ValueError(f\"Missing column: {col}\")\n",
+        "\n",
+        "train_patients = set(train_df['id'].unique())\n",
+        "test_patients = set(test_df['id'].unique())\n",
+        "\n",
+        "print(\"Patients in train:\", len(train_patients))\n",
+        "print(\"Patients in test:\", len(test_patients))\n",
+        "print(\"Patients in both:\", len(train_patients.intersection(test_patients)))\n",
+        "\n",
+        "assert len(train_patients.intersection(test_patients)) == 0\n",
+        "\n",
+        "if 'insulin' in train_df.columns:\n",
+        "    train_df.drop(columns='insulin', inplace=True)\n",
+        "if 'insulin' in test_df.columns:\n",
+        "    test_df.drop(columns='insulin', inplace=True)"
+      ],
+      "id": "X3jsyQyNAyks"
+    },
+    {
+      "cell_type": "markdown",
+      "metadata": {
+        "id": "CwjSzFeUAyks"
+      },
+      "source": [
+        "## Create time-based features\n",
+        "\n",
+        "The rows are sorted by patient and time. Lag and difference features are calculated separately for each patient. Rolling statistics use previous records only, so the current row is not included in the rolling window."
+      ],
+      "id": "CwjSzFeUAyks"
+    },
+    {
+      "cell_type": "code",
+      "execution_count": null,
+      "metadata": {
+        "id": "OmPAzc_GAyks"
+      },
+      "outputs": [],
+      "source": [
+        "measurement_columns = ['CGM', 'basal', 'carbs', 'heartrate', 'steps']\n",
+        "\n",
+        "def create_features(data):\n",
+        "    data = data.copy()\n",
+        "    data['date'] = pd.to_datetime(data['date'], errors='coerce')\n",
+        "\n",
+        "    for col in measurement_columns:\n",
+        "        data[col] = pd.to_numeric(data[col], errors='coerce').astype('float32')\n",
+        "\n",
+        "    data.sort_values(['id', 'date'], inplace=True, kind='mergesort')\n",
+        "    data.reset_index(drop=True, inplace=True)\n",
+        "\n",
+        "    hour = data['date'].dt.hour + data['date'].dt.minute / 60\n",
+        "    day = data['date'].dt.dayofweek\n",
+        "\n",
+        "    data['hour_sin'] = np.sin(2 * np.pi * hour / 24).astype('float32')\n",
+        "    data['hour_cos'] = np.cos(2 * np.pi * hour / 24).astype('float32')\n",
+        "    data['day_sin'] = np.sin(2 * np.pi * day / 7).astype('float32')\n",
+        "    data['day_cos'] = np.cos(2 * np.pi * day / 7).astype('float32')\n",
+        "\n",
+        "    grouped = data.groupby('id', sort=False)\n",
+        "\n",
+        "    for col in measurement_columns:\n",
+        "        lag1 = grouped[col].shift(1)\n",
+        "        lag3 = grouped[col].shift(3)\n",
+        "\n",
+        "        data[f'{col}_lag1'] = lag1.astype('float32')\n",
+        "        data[f'{col}_lag3'] = lag3.astype('float32')\n",
+        "        data[f'{col}_diff1'] = (data[col] - lag1).astype('float32')\n",
+        "\n",
+        "        previous_values = grouped[col].shift(1)\n",
+        "        previous_group = previous_values.groupby(data['id'], sort=False)\n",
+        "\n",
+        "        data[f'{col}_rolling_mean3'] = (\n",
+        "            previous_group.rolling(3, min_periods=1)\n",
+        "            .mean().reset_index(level=0, drop=True).astype('float32')\n",
+        "        )\n",
+        "        data[f'{col}_rolling_std3'] = (\n",
+        "            previous_group.rolling(3, min_periods=2)\n",
+        "            .std().reset_index(level=0, drop=True).astype('float32')\n",
+        "        )\n",
+        "\n",
+        "    return data"
+      ],
+      "id": "OmPAzc_GAyks"
+    },
+    {
+      "cell_type": "code",
+      "execution_count": null,
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "id": "R0fscfdUAykt",
+        "outputId": "6cc82b1a-8127-4bc4-d3ad-a0b690763201"
+      },
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "Train features: (9553788, 38)\n"
+          ]
+        },
+        {
+          "output_type": "execute_result",
+          "data": {
+            "text/plain": [
+              "75"
+            ]
+          },
+          "metadata": {},
+          "execution_count": 7
+        }
+      ],
+      "source": [
+        "train_feat = create_features(train_df)\n",
+        "print(\"Train features:\", train_feat.shape)\n",
+        "\n",
+        "del train_df\n",
+        "gc.collect()"
+      ],
+      "id": "R0fscfdUAykt"
+    },
+    {
+      "cell_type": "code",
+      "execution_count": null,
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "id": "h6joKqNnAykt",
+        "outputId": "0ba128af-a123-4edd-97e9-0a7eb0db744f"
+      },
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "Test features: (2901562, 38)\n"
+          ]
+        },
+        {
+          "output_type": "execute_result",
+          "data": {
+            "text/plain": [
+              "0"
+            ]
+          },
+          "metadata": {},
+          "execution_count": 8
+        }
+      ],
+      "source": [
+        "test_feat = create_features(test_df)\n",
+        "print(\"Test features:\", test_feat.shape)\n",
+        "\n",
+        "del test_df\n",
+        "gc.collect()"
+      ],
+      "id": "h6joKqNnAykt"
+    },
+    {
+      "cell_type": "markdown",
+      "metadata": {
+        "id": "4J08V0OFAykt"
+      },
+      "source": [
+        "## Select the input features and target\n",
+        "\n",
+        "The patient ID, date, and target are not used as model inputs. The `bolus` target is saved separately and its missing values are not filled."
+      ],
+      "id": "4J08V0OFAykt"
+    },
+    {
+      "cell_type": "code",
+      "execution_count": null,
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "id": "NRFu6vlQAyku",
+        "outputId": "e53b2eeb-6a24-4e66-9dd0-0444a6a4921d"
+      },
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "Number of features: 34\n",
+            "Missing bolus in train: 2751957\n",
+            "Missing bolus in test: 925087\n"
+          ]
+        }
+      ],
+      "source": [
+        "excluded_columns = ['id', 'date', 'bolus', 'insulin', 'is_test']\n",
+        "feature_columns = [\n",
+        "    col for col in train_feat.columns\n",
+        "    if col not in excluded_columns\n",
+        "    and pd.api.types.is_numeric_dtype(train_feat[col])\n",
+        "]\n",
+        "\n",
+        "X_train = train_feat[feature_columns].copy()\n",
+        "X_test = test_feat[feature_columns].copy()\n",
+        "\n",
+        "y_train = train_feat['bolus'].reset_index(drop=True).astype('float32')\n",
+        "y_test = test_feat['bolus'].reset_index(drop=True).astype('float32')\n",
+        "\n",
+        "print(\"Number of features:\", len(feature_columns))\n",
+        "print(\"Missing bolus in train:\", y_train.isna().sum())\n",
+        "print(\"Missing bolus in test:\", y_test.isna().sum())\n",
+        "\n",
+        "assert 'insulin' not in feature_columns\n",
+        "assert 'bolus' not in feature_columns"
+      ],
+      "id": "NRFu6vlQAyku"
+    },
+    {
+      "cell_type": "markdown",
+      "metadata": {
+        "id": "KnWtGmAYAyku"
+      },
+      "source": [
+        "## Handle missing input values\n",
+        "\n",
+        "The median values are calculated from the training set only. The same values are used to fill missing values in both train and test."
+      ],
+      "id": "KnWtGmAYAyku"
+    },
+    {
+      "cell_type": "code",
+      "execution_count": null,
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "id": "M55QVsVSAyku",
+        "outputId": "e937f52c-7115-4d22-c278-f88451969c0c"
+      },
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "Missing input values in train: 0\n",
+            "Missing input values in test: 0\n"
+          ]
+        }
+      ],
+      "source": [
+        "X_train = X_train.astype('float32')\n",
+        "X_test = X_test.astype('float32')\n",
+        "\n",
+        "empty_columns = X_train.columns[X_train.isna().all()].tolist()\n",
+        "\n",
+        "if empty_columns:\n",
+        "    X_train.drop(columns=empty_columns, inplace=True)\n",
+        "    X_test.drop(columns=empty_columns, inplace=True)\n",
+        "    feature_columns = X_train.columns.tolist()\n",
+        "\n",
+        "train_medians = X_train.median()\n",
+        "\n",
+        "X_train = X_train.fillna(train_medians)\n",
+        "X_test = X_test.fillna(train_medians)\n",
+        "\n",
+        "print(\"Missing input values in train:\", X_train.isna().sum().sum())\n",
+        "print(\"Missing input values in test:\", X_test.isna().sum().sum())"
+      ],
+      "id": "M55QVsVSAyku"
+    },
+    {
+      "cell_type": "markdown",
+      "metadata": {
+        "id": "SWTTKcZxAyku"
+      },
+      "source": [
+        "## Scale the features\n",
+        "\n",
+        "The scaler is fitted using training data only. Then the same scaling parameters are applied to the test data."
+      ],
+      "id": "SWTTKcZxAyku"
+    },
+    {
+      "cell_type": "code",
+      "execution_count": null,
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "id": "XxsqkpNLAyku",
+        "outputId": "f44507f8-0c56-4ddf-cced-02290fa37dcc"
+      },
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "Scaled train: (9553788, 34)\n",
+            "Scaled test: (2901562, 34)\n"
+          ]
+        }
+      ],
+      "source": [
+        "scaler = StandardScaler()\n",
+        "scaler.fit(X_train)\n",
+        "\n",
+        "X_train_scaled = pd.DataFrame(\n",
+        "    scaler.transform(X_train).astype('float32'),\n",
+        "    columns=feature_columns\n",
+        ")\n",
+        "\n",
+        "X_test_scaled = pd.DataFrame(\n",
+        "    scaler.transform(X_test).astype('float32'),\n",
+        "    columns=feature_columns\n",
+        ")\n",
+        "\n",
+        "print(\"Scaled train:\", X_train_scaled.shape)\n",
+        "print(\"Scaled test:\", X_test_scaled.shape)"
+      ],
+      "id": "XxsqkpNLAyku"
+    },
+    {
+      "cell_type": "markdown",
+      "metadata": {
+        "id": "NIq9U0MVAykv"
+      },
+      "source": [
+        "## Save the final files\n",
+        "\n",
+        "The target column is added again after scaling. Missing values in `bolus` remain unchanged."
+      ],
+      "id": "NIq9U0MVAykv"
+    },
+    {
+      "cell_type": "code",
+      "execution_count": null,
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "id": "pRlPAe7fAykv",
+        "outputId": "14984efd-fd12-427c-8ccc-67f0f4681d06"
+      },
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "Saved train: /content/drive/MyDrive/Insulin_Dosage_Project/Task_3/train_150_feat.parquet\n",
+            "Saved test: /content/drive/MyDrive/Insulin_Dosage_Project/Task_3/test_150_feat.parquet\n"
+          ]
+        }
+      ],
+      "source": [
+        "train_150_feat = X_train_scaled\n",
+        "train_150_feat['bolus'] = y_train.to_numpy()\n",
+        "\n",
+        "test_150_feat = X_test_scaled\n",
+        "test_150_feat['bolus'] = y_test.to_numpy()\n",
+        "\n",
+        "train_feat_path = os.path.join(OUTPUT_DIR, 'train_150_feat.parquet')\n",
+        "test_feat_path = os.path.join(OUTPUT_DIR, 'test_150_feat.parquet')\n",
+        "\n",
+        "train_150_feat.to_parquet(train_feat_path, index=False)\n",
+        "test_150_feat.to_parquet(test_feat_path, index=False)\n",
+        "\n",
+        "joblib.dump(\n",
+        "    {\n",
+        "        'train_medians': train_medians,\n",
+        "        'scaler': scaler,\n",
+        "        'feature_columns': feature_columns\n",
+        "    },\n",
+        "    os.path.join(OUTPUT_DIR, 'task3_preprocessing.joblib')\n",
+        ")\n",
+        "\n",
+        "print(\"Saved train:\", train_feat_path)\n",
+        "print(\"Saved test:\", test_feat_path)"
+      ],
+      "id": "pRlPAe7fAykv"
+    },
+    {
+      "cell_type": "markdown",
+      "metadata": {
+        "id": "wxE1P6SVAykv"
+      },
+      "source": [
+        "## Final check"
+      ],
+      "id": "wxE1P6SVAykv"
+    },
+    {
+      "cell_type": "code",
+      "execution_count": null,
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "id": "d36Y4X92Aykv",
+        "outputId": "4b85ce5f-3764-417d-9458-1e2ac52ad751"
+      },
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "Train shape: (9553788, 35)\n",
+            "Test shape: (2901562, 35)\n",
+            "Insulin in features: False\n",
+            "Bolus missing values kept: 2751957\n",
+            "Task 3 finished.\n"
+          ]
+        }
+      ],
+      "source": [
+        "print(\"Train shape:\", train_150_feat.shape)\n",
+        "print(\"Test shape:\", test_150_feat.shape)\n",
+        "print(\"Insulin in features:\", 'insulin' in feature_columns)\n",
+        "print(\"Bolus missing values kept:\", train_150_feat['bolus'].isna().sum())\n",
+        "\n",
+        "assert 'insulin' not in feature_columns\n",
+        "assert 'bolus' in train_150_feat.columns\n",
+        "assert train_150_feat.columns.tolist() == test_150_feat.columns.tolist()\n",
+        "\n",
+        "print(\"Task 3 finished.\")"
+      ],
+      "id": "d36Y4X92Aykv"
+    }
+  ],
+  "metadata": {
+    "colab": {
+      "provenance": []
+    },
+    "kernelspec": {
+      "display_name": "Python 3",
+      "name": "python3"
+    },
+    "language_info": {
+      "name": "python"
+    },
+    "widgets": {
+      "application/vnd.jupyter.widget-state+json": {
+        "version_major": 2,
+        "version_minor": 0,
+        "state": {
+          "cf48e919fed14cb68b77e7cc179e15dc": {
+            "model_module": "@jupyter-widgets/controls",
+            "model_name": "HBoxModel",
+            "model_module_version": "1.5.0",
+            "state": {
+              "_dom_classes": [],
+              "_model_module": "@jupyter-widgets/controls",
+              "_model_module_version": "1.5.0",
+              "_model_name": "HBoxModel",
+              "_view_count": null,
+              "_view_module": "@jupyter-widgets/controls",
+              "_view_module_version": "1.5.0",
+              "_view_name": "HBoxView",
+              "box_style": "",
+              "children": [
+                "IPY_MODEL_e744f8b5aaa840af8a8c00aea2bf3fa3",
+                "IPY_MODEL_5f9c7e5b3598430da3118b06a3b3ddee",
+                "IPY_MODEL_b1258a85668a47af977a02323e73dd5b"
+              ],
+              "layout": "IPY_MODEL_b89d94fd5c3c4751bf66c7cfab8ff973"
+            }
+          },
+          "e744f8b5aaa840af8a8c00aea2bf3fa3": {
+            "model_module": "@jupyter-widgets/controls",
+            "model_name": "HTMLModel",
+            "model_module_version": "1.5.0",
+            "state": {
+              "_dom_classes": [],
+              "_model_module": "@jupyter-widgets/controls",
+              "_model_module_version": "1.5.0",
+              "_model_name": "HTMLModel",
+              "_view_count": null,
+              "_view_module": "@jupyter-widgets/controls",
+              "_view_module_version": "1.5.0",
+              "_view_name": "HTMLView",
+              "description": "",
+              "description_tooltip": null,
+              "layout": "IPY_MODEL_03aa7e68a0dd4bccbe919b62ca76ec51",
+              "placeholder": "​",
+              "style": "IPY_MODEL_45fa54ee5eb14e3f871f85f3fabb3913",
+              "value": "metabonett_150_sample.parquet: reconstructing file: 100%"
+            }
+          },
+          "5f9c7e5b3598430da3118b06a3b3ddee": {
+            "model_module": "@jupyter-widgets/controls",
+            "model_name": "FloatProgressModel",
+            "model_module_version": "1.5.0",
+            "state": {
+              "_dom_classes": [],
+              "_model_module": "@jupyter-widgets/controls",
+              "_model_module_version": "1.5.0",
+              "_model_name": "FloatProgressModel",
+              "_view_count": null,
+              "_view_module": "@jupyter-widgets/controls",
+              "_view_module_version": "1.5.0",
+              "_view_name": "ProgressView",
+              "bar_style": "success",
+              "description": "",
+              "description_tooltip": null,
+              "layout": "IPY_MODEL_ee4de4255ae34e7a909a8cf8a82c1d97",
+              "max": 111461595,
+              "min": 0,
+              "orientation": "horizontal",
+              "style": "IPY_MODEL_1875f9df79bd422aaf05b678baaac370",
+              "value": 111461595
+            }
+          },
+          "b1258a85668a47af977a02323e73dd5b": {
+            "model_module": "@jupyter-widgets/controls",
+            "model_name": "HTMLModel",
+            "model_module_version": "1.5.0",
+            "state": {
+              "_dom_classes": [],
+              "_model_module": "@jupyter-widgets/controls",
+              "_model_module_version": "1.5.0",
+              "_model_name": "HTMLModel",
+              "_view_count": null,
+              "_view_module": "@jupyter-widgets/controls",
+              "_view_module_version": "1.5.0",
+              "_view_name": "HTMLView",
+              "description": "",
+              "description_tooltip": null,
+              "layout": "IPY_MODEL_f366ad23a54942018fbdd0ec553d05cc",
+              "placeholder": "​",
+              "style": "IPY_MODEL_879815930f5e4e6faed6cfe1144e074f",
+              "value": "  111MB /  111MB, 10.6MB/s  "
+            }
+          },
+          "b89d94fd5c3c4751bf66c7cfab8ff973": {
+            "model_module": "@jupyter-widgets/base",
+            "model_name": "LayoutModel",
+            "model_module_version": "1.2.0",
+            "state": {
+              "_model_module": "@jupyter-widgets/base",
+              "_model_module_version": "1.2.0",
+              "_model_name": "LayoutModel",
+              "_view_count": null,
+              "_view_module": "@jupyter-widgets/base",
+              "_view_module_version": "1.2.0",
+              "_view_name": "LayoutView",
+              "align_content": null,
+              "align_items": null,
+              "align_self": null,
+              "border": null,
+              "bottom": null,
+              "display": null,
+              "flex": null,
+              "flex_flow": null,
+              "grid_area": null,
+              "grid_auto_columns": null,
+              "grid_auto_flow": null,
+              "grid_auto_rows": null,
+              "grid_column": null,
+              "grid_gap": null,
+              "grid_row": null,
+              "grid_template_areas": null,
+              "grid_template_columns": null,
+              "grid_template_rows": null,
+              "height": null,
+              "justify_content": null,
+              "justify_items": null,
+              "left": null,
+              "margin": null,
+              "max_height": null,
+              "max_width": null,
+              "min_height": null,
+              "min_width": null,
+              "object_fit": null,
+              "object_position": null,
+              "order": null,
+              "overflow": null,
+              "overflow_x": null,
+              "overflow_y": null,
+              "padding": null,
+              "right": null,
+              "top": null,
+              "visibility": null,
+              "width": null
+            }
+          },
+          "03aa7e68a0dd4bccbe919b62ca76ec51": {
+            "model_module": "@jupyter-widgets/base",
+            "model_name": "LayoutModel",
+            "model_module_version": "1.2.0",
+            "state": {
+              "_model_module": "@jupyter-widgets/base",
+              "_model_module_version": "1.2.0",
+              "_model_name": "LayoutModel",
+              "_view_count": null,
+              "_view_module": "@jupyter-widgets/base",
+              "_view_module_version": "1.2.0",
+              "_view_name": "LayoutView",
+              "align_content": null,
+              "align_items": null,
+              "align_self": null,
+              "border": null,
+              "bottom": null,
+              "display": null,
+              "flex": null,
+              "flex_flow": null,
+              "grid_area": null,
+              "grid_auto_columns": null,
+              "grid_auto_flow": null,
+              "grid_auto_rows": null,
+              "grid_column": null,
+              "grid_gap": null,
+              "grid_row": null,
+              "grid_template_areas": null,
+              "grid_template_columns": null,
+              "grid_template_rows": null,
+              "height": null,
+              "justify_content": null,
+              "justify_items": null,
+              "left": null,
+              "margin": null,
+              "max_height": null,
+              "max_width": null,
+              "min_height": null,
+              "min_width": null,
+              "object_fit": null,
+              "object_position": null,
+              "order": null,
+              "overflow": null,
+              "overflow_x": null,
+              "overflow_y": null,
+              "padding": null,
+              "right": null,
+              "top": null,
+              "visibility": null,
+              "width": null
+            }
+          },
+          "45fa54ee5eb14e3f871f85f3fabb3913": {
+            "model_module": "@jupyter-widgets/controls",
+            "model_name": "DescriptionStyleModel",
+            "model_module_version": "1.5.0",
+            "state": {
+              "_model_module": "@jupyter-widgets/controls",
+              "_model_module_version": "1.5.0",
+              "_model_name": "DescriptionStyleModel",
+              "_view_count": null,
+              "_view_module": "@jupyter-widgets/base",
+              "_view_module_version": "1.2.0",
+              "_view_name": "StyleView",
+              "description_width": ""
+            }
+          },
+          "ee4de4255ae34e7a909a8cf8a82c1d97": {
+            "model_module": "@jupyter-widgets/base",
+            "model_name": "LayoutModel",
+            "model_module_version": "1.2.0",
+            "state": {
+              "_model_module": "@jupyter-widgets/base",
+              "_model_module_version": "1.2.0",
+              "_model_name": "LayoutModel",
+              "_view_count": null,
+              "_view_module": "@jupyter-widgets/base",
+              "_view_module_version": "1.2.0",
+              "_view_name": "LayoutView",
+              "align_content": null,
+              "align_items": null,
+              "align_self": null,
+              "border": null,
+              "bottom": null,
+              "display": null,
+              "flex": null,
+              "flex_flow": null,
+              "grid_area": null,
+              "grid_auto_columns": null,
+              "grid_auto_flow": null,
+              "grid_auto_rows": null,
+              "grid_column": null,
+              "grid_gap": null,
+              "grid_row": null,
+              "grid_template_areas": null,
+              "grid_template_columns": null,
+              "grid_template_rows": null,
+              "height": null,
+              "justify_content": null,
+              "justify_items": null,
+              "left": null,
+              "margin": null,
+              "max_height": null,
+              "max_width": null,
+              "min_height": null,
+              "min_width": null,
+              "object_fit": null,
+              "object_position": null,
+              "order": null,
+              "overflow": null,
+              "overflow_x": null,
+              "overflow_y": null,
+              "padding": null,
+              "right": null,
+              "top": null,
+              "visibility": null,
+              "width": null
+            }
+          },
+          "1875f9df79bd422aaf05b678baaac370": {
+            "model_module": "@jupyter-widgets/controls",
+            "model_name": "ProgressStyleModel",
+            "model_module_version": "1.5.0",
+            "state": {
+              "_model_module": "@jupyter-widgets/controls",
+              "_model_module_version": "1.5.0",
+              "_model_name": "ProgressStyleModel",
+              "_view_count": null,
+              "_view_module": "@jupyter-widgets/base",
+              "_view_module_version": "1.2.0",
+              "_view_name": "StyleView",
+              "bar_color": null,
+              "description_width": ""
+            }
+          },
+          "f366ad23a54942018fbdd0ec553d05cc": {
+            "model_module": "@jupyter-widgets/base",
+            "model_name": "LayoutModel",
+            "model_module_version": "1.2.0",
+            "state": {
+              "_model_module": "@jupyter-widgets/base",
+              "_model_module_version": "1.2.0",
+              "_model_name": "LayoutModel",
+              "_view_count": null,
+              "_view_module": "@jupyter-widgets/base",
+              "_view_module_version": "1.2.0",
+              "_view_name": "LayoutView",
+              "align_content": null,
+              "align_items": null,
+              "align_self": null,
+              "border": null,
+              "bottom": null,
+              "display": null,
+              "flex": null,
+              "flex_flow": null,
+              "grid_area": null,
+              "grid_auto_columns": null,
+              "grid_auto_flow": null,
+              "grid_auto_rows": null,
+              "grid_column": null,
+              "grid_gap": null,
+              "grid_row": null,
+              "grid_template_areas": null,
+              "grid_template_columns": null,
+              "grid_template_rows": null,
+              "height": null,
+              "justify_content": null,
+              "justify_items": null,
+              "left": null,
+              "margin": null,
+              "max_height": null,
+              "max_width": null,
+              "min_height": null,
+              "min_width": null,
+              "object_fit": null,
+              "object_position": null,
+              "order": null,
+              "overflow": null,
+              "overflow_x": null,
+              "overflow_y": null,
+              "padding": null,
+              "right": null,
+              "top": null,
+              "visibility": null,
+              "width": null
+            }
+          },
+          "879815930f5e4e6faed6cfe1144e074f": {
+            "model_module": "@jupyter-widgets/controls",
+            "model_name": "DescriptionStyleModel",
+            "model_module_version": "1.5.0",
+            "state": {
+              "_model_module": "@jupyter-widgets/controls",
+              "_model_module_version": "1.5.0",
+              "_model_name": "DescriptionStyleModel",
+              "_view_count": null,
+              "_view_module": "@jupyter-widgets/base",
+              "_view_module_version": "1.2.0",
+              "_view_name": "StyleView",
+              "description_width": ""
+            }
+          },
+          "122ea172869c416ab8b41baf525b684c": {
+            "model_module": "@jupyter-widgets/controls",
+            "model_name": "HBoxModel",
+            "model_module_version": "1.5.0",
+            "state": {
+              "_dom_classes": [],
+              "_model_module": "@jupyter-widgets/controls",
+              "_model_module_version": "1.5.0",
+              "_model_name": "HBoxModel",
+              "_view_count": null,
+              "_view_module": "@jupyter-widgets/controls",
+              "_view_module_version": "1.5.0",
+              "_view_name": "HBoxView",
+              "box_style": "",
+              "children": [
+                "IPY_MODEL_78240b940c8944048391c23f69988afa",
+                "IPY_MODEL_c390b97d38fb4285b5cd3a8b54d8245a",
+                "IPY_MODEL_be1b429ee346446495cb2758496195ec"
+              ],
+              "layout": "IPY_MODEL_e30e3b9efaff4273a0459e5dafb46909"
+            }
+          },
+          "78240b940c8944048391c23f69988afa": {
+            "model_module": "@jupyter-widgets/controls",
+            "model_name": "HTMLModel",
+            "model_module_version": "1.5.0",
+            "state": {
+              "_dom_classes": [],
+              "_model_module": "@jupyter-widgets/controls",
+              "_model_module_version": "1.5.0",
+              "_model_name": "HTMLModel",
+              "_view_count": null,
+              "_view_module": "@jupyter-widgets/controls",
+              "_view_module_version": "1.5.0",
+              "_view_name": "HTMLView",
+              "description": "",
+              "description_tooltip": null,
+              "layout": "IPY_MODEL_5846ce5f6e264d8395bff6e5e0117055",
+              "placeholder": "​",
+              "style": "IPY_MODEL_12146c16cf0e4623a046f7f231233922",
+              "value": "metabonett_150_sample.parquet: downloading bytes: "
+            }
+          },
+          "c390b97d38fb4285b5cd3a8b54d8245a": {
+            "model_module": "@jupyter-widgets/controls",
+            "model_name": "FloatProgressModel",
+            "model_module_version": "1.5.0",
+            "state": {
+              "_dom_classes": [],
+              "_model_module": "@jupyter-widgets/controls",
+              "_model_module_version": "1.5.0",
+              "_model_name": "FloatProgressModel",
+              "_view_count": null,
+              "_view_module": "@jupyter-widgets/controls",
+              "_view_module_version": "1.5.0",
+              "_view_name": "ProgressView",
+              "bar_style": "success",
+              "description": "",
+              "description_tooltip": null,
+              "layout": "IPY_MODEL_c51e1dad7e5a44e38bd4c16add0b1f9e",
+              "max": 111461595,
+              "min": 0,
+              "orientation": "horizontal",
+              "style": "IPY_MODEL_ab567a9706df46a7aaff80d3de328988",
+              "value": 108693716
+            }
+          },
+          "be1b429ee346446495cb2758496195ec": {
+            "model_module": "@jupyter-widgets/controls",
+            "model_name": "HTMLModel",
+            "model_module_version": "1.5.0",
+            "state": {
+              "_dom_classes": [],
+              "_model_module": "@jupyter-widgets/controls",
+              "_model_module_version": "1.5.0",
+              "_model_name": "HTMLModel",
+              "_view_count": null,
+              "_view_module": "@jupyter-widgets/controls",
+              "_view_module_version": "1.5.0",
+              "_view_name": "HTMLView",
+              "description": "",
+              "description_tooltip": null,
+              "layout": "IPY_MODEL_58eaee0af6894ad0a26f293672640a93",
+              "placeholder": "​",
+              "style": "IPY_MODEL_89dc38e583c1481fb015c2fc90c85cef",
+              "value": "  109MB, 10.3MB/s  "
+            }
+          },
+          "e30e3b9efaff4273a0459e5dafb46909": {
+            "model_module": "@jupyter-widgets/base",
+            "model_name": "LayoutModel",
+            "model_module_version": "1.2.0",
+            "state": {
+              "_model_module": "@jupyter-widgets/base",
+              "_model_module_version": "1.2.0",
+              "_model_name": "LayoutModel",
+              "_view_count": null,
+              "_view_module": "@jupyter-widgets/base",
+              "_view_module_version": "1.2.0",
+              "_view_name": "LayoutView",
+              "align_content": null,
+              "align_items": null,
+              "align_self": null,
+              "border": null,
+              "bottom": null,
+              "display": null,
+              "flex": null,
+              "flex_flow": null,
+              "grid_area": null,
+              "grid_auto_columns": null,
+              "grid_auto_flow": null,
+              "grid_auto_rows": null,
+              "grid_column": null,
+              "grid_gap": null,
+              "grid_row": null,
+              "grid_template_areas": null,
+              "grid_template_columns": null,
+              "grid_template_rows": null,
+              "height": null,
+              "justify_content": null,
+              "justify_items": null,
+              "left": null,
+              "margin": null,
+              "max_height": null,
+              "max_width": null,
+              "min_height": null,
+              "min_width": null,
+              "object_fit": null,
+              "object_position": null,
+              "order": null,
+              "overflow": null,
+              "overflow_x": null,
+              "overflow_y": null,
+              "padding": null,
+              "right": null,
+              "top": null,
+              "visibility": null,
+              "width": null
+            }
+          },
+          "5846ce5f6e264d8395bff6e5e0117055": {
+            "model_module": "@jupyter-widgets/base",
+            "model_name": "LayoutModel",
+            "model_module_version": "1.2.0",
+            "state": {
+              "_model_module": "@jupyter-widgets/base",
+              "_model_module_version": "1.2.0",
+              "_model_name": "LayoutModel",
+              "_view_count": null,
+              "_view_module": "@jupyter-widgets/base",
+              "_view_module_version": "1.2.0",
+              "_view_name": "LayoutView",
+              "align_content": null,
+              "align_items": null,
+              "align_self": null,
+              "border": null,
+              "bottom": null,
+              "display": null,
+              "flex": null,
+              "flex_flow": null,
+              "grid_area": null,
+              "grid_auto_columns": null,
+              "grid_auto_flow": null,
+              "grid_auto_rows": null,
+              "grid_column": null,
+              "grid_gap": null,
+              "grid_row": null,
+              "grid_template_areas": null,
+              "grid_template_columns": null,
+              "grid_template_rows": null,
+              "height": null,
+              "justify_content": null,
+              "justify_items": null,
+              "left": null,
+              "margin": null,
+              "max_height": null,
+              "max_width": null,
+              "min_height": null,
+              "min_width": null,
+              "object_fit": null,
+              "object_position": null,
+              "order": null,
+              "overflow": null,
+              "overflow_x": null,
+              "overflow_y": null,
+              "padding": null,
+              "right": null,
+              "top": null,
+              "visibility": null,
+              "width": null
+            }
+          },
+          "12146c16cf0e4623a046f7f231233922": {
+            "model_module": "@jupyter-widgets/controls",
+            "model_name": "DescriptionStyleModel",
+            "model_module_version": "1.5.0",
+            "state": {
+              "_model_module": "@jupyter-widgets/controls",
+              "_model_module_version": "1.5.0",
+              "_model_name": "DescriptionStyleModel",
+              "_view_count": null,
+              "_view_module": "@jupyter-widgets/base",
+              "_view_module_version": "1.2.0",
+              "_view_name": "StyleView",
+              "description_width": ""
+            }
+          },
+          "c51e1dad7e5a44e38bd4c16add0b1f9e": {
+            "model_module": "@jupyter-widgets/base",
+            "model_name": "LayoutModel",
+            "model_module_version": "1.2.0",
+            "state": {
+              "_model_module": "@jupyter-widgets/base",
+              "_model_module_version": "1.2.0",
+              "_model_name": "LayoutModel",
+              "_view_count": null,
+              "_view_module": "@jupyter-widgets/base",
+              "_view_module_version": "1.2.0",
+              "_view_name": "LayoutView",
+              "align_content": null,
+              "align_items": null,
+              "align_self": null,
+              "border": null,
+              "bottom": null,
+              "display": null,
+              "flex": null,
+              "flex_flow": null,
+              "grid_area": null,
+              "grid_auto_columns": null,
+              "grid_auto_flow": null,
+              "grid_auto_rows": null,
+              "grid_column": null,
+              "grid_gap": null,
+              "grid_row": null,
+              "grid_template_areas": null,
+              "grid_template_columns": null,
+              "grid_template_rows": null,
+              "height": null,
+              "justify_content": null,
+              "justify_items": null,
+              "left": null,
+              "margin": null,
+              "max_height": null,
+              "max_width": null,
+              "min_height": null,
+              "min_width": null,
+              "object_fit": null,
+              "object_position": null,
+              "order": null,
+              "overflow": null,
+              "overflow_x": null,
+              "overflow_y": null,
+              "padding": null,
+              "right": null,
+              "top": null,
+              "visibility": null,
+              "width": null
+            }
+          },
+          "ab567a9706df46a7aaff80d3de328988": {
+            "model_module": "@jupyter-widgets/controls",
+            "model_name": "ProgressStyleModel",
+            "model_module_version": "1.5.0",
+            "state": {
+              "_model_module": "@jupyter-widgets/controls",
+              "_model_module_version": "1.5.0",
+              "_model_name": "ProgressStyleModel",
+              "_view_count": null,
+              "_view_module": "@jupyter-widgets/base",
+              "_view_module_version": "1.2.0",
+              "_view_name": "StyleView",
+              "bar_color": null,
+              "description_width": ""
+            }
+          },
+          "58eaee0af6894ad0a26f293672640a93": {
+            "model_module": "@jupyter-widgets/base",
+            "model_name": "LayoutModel",
+            "model_module_version": "1.2.0",
+            "state": {
+              "_model_module": "@jupyter-widgets/base",
+              "_model_module_version": "1.2.0",
+              "_model_name": "LayoutModel",
+              "_view_count": null,
+              "_view_module": "@jupyter-widgets/base",
+              "_view_module_version": "1.2.0",
+              "_view_name": "LayoutView",
+              "align_content": null,
+              "align_items": null,
+              "align_self": null,
+              "border": null,
+              "bottom": null,
+              "display": null,
+              "flex": null,
+              "flex_flow": null,
+              "grid_area": null,
+              "grid_auto_columns": null,
+              "grid_auto_flow": null,
+              "grid_auto_rows": null,
+              "grid_column": null,
+              "grid_gap": null,
+              "grid_row": null,
+              "grid_template_areas": null,
+              "grid_template_columns": null,
+              "grid_template_rows": null,
+              "height": null,
+              "justify_content": null,
+              "justify_items": null,
+              "left": null,
+              "margin": null,
+              "max_height": null,
+              "max_width": null,
+              "min_height": null,
+              "min_width": null,
+              "object_fit": null,
+              "object_position": null,
+              "order": null,
+              "overflow": null,
+              "overflow_x": null,
+              "overflow_y": null,
+              "padding": null,
+              "right": null,
+              "top": null,
+              "visibility": null,
+              "width": null
+            }
+          },
+          "89dc38e583c1481fb015c2fc90c85cef": {
+            "model_module": "@jupyter-widgets/controls",
+            "model_name": "DescriptionStyleModel",
+            "model_module_version": "1.5.0",
+            "state": {
+              "_model_module": "@jupyter-widgets/controls",
+              "_model_module_version": "1.5.0",
+              "_model_name": "DescriptionStyleModel",
+              "_view_count": null,
+              "_view_module": "@jupyter-widgets/base",
+              "_view_module_version": "1.2.0",
+              "_view_name": "StyleView",
+              "description_width": ""
+            }
+          }
+        }
+      }
+    }
+  },
+  "nbformat": 4,
+  "nbformat_minor": 5
+}
